@@ -143,6 +143,12 @@ void loop() {
 
   // descarga cada 10 min
   if (m - tDescarga > CADA_MS) actualiza(false);
+
+  // v3.1: version nueva en GitHub -> se instala sola (sin alarmas y tras 2 min sin tocar la pantalla; un intento por version)
+  static char autoVer[12] = "";
+  if (hayNueva() && strcmp(autoVer, verGit) && datos.alarmas == 0 && m - tUltToque > 120000 && modo != ESTADO) {
+    strncpy(autoVer, verGit, sizeof autoVer - 1); actualizaFirmware();
+  }
   if (!hayDatos) return;
 
   tickCarrusel(m);

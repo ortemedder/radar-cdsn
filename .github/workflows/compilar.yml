@@ -1,0 +1,48 @@
+# Compila el radar al hacer Merge en main y publica firmware/radar.bin + version.txt (para la OTA)
+name: Compilar radar
+on:
+  push:
+    branches: [main]
+    paths: ['radar/**', 'User_Setup.h', '.github/workflows/compilar.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  compilar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Versiones
+        id: ver
+        run: |
+          NUEVA=$(grep -oP '#define VERSION "\Kv[0-9.]+' radar/config.h)
+          VIEJA=$(cat firmware/version.txt | tr -d '[:space:]')
+          num() { v=${1#v}; IFS=. read a b c <<< "$v"; echo $(( ${a:-0}*10000 + ${b:-0}*100 + ${c:-0} )); }
+          echo "nueva=$NUEVA" >> $GITHUB_OUTPUT
+          if [ $(num $NUEVA) -gt $(num $VIEJA) ]; then echo "compilar=si" >> $GITHUB_OUTPUT; else echo "compilar=no" >> $GITHUB_OUTPUT; fi
+          echo "En el codigo: $NUEVA - publicada: $VIEJA"
+      - uses: arduino/setup-arduino-cli@v2
+        if: steps.ver.outputs.compilar == 'si'
+      - name: Placa y librerias
+        if: steps.ver.outputs.compilar == 'si'
+        run: |
+          arduino-cli config init
+          arduino-cli config add board_manager.additional_urls https://raw.githubusercontent.com/espressif/arduino-esp32/gh-pages/package_esp32_index.json
+          arduino-cli core update-index
+          arduino-cli core install esp32:esp32@2.0.17
+          arduino-cli lib install "TFT_eSPI" "ArduinoJson@7"
+          cp User_Setup.h ~/Arduino/libraries/TFT_eSPI/User_Setup.h
+          cp radar/mi_wifi.h.ejemplo radar/mi_wifi.h   # sin WiFi: el radar usa el guardado en la placa
+      - name: Compilar
+        if: steps.ver.outputs.compilar == 'si'
+        run: |
+          arduino-cli compile --fqbn esp32:esp32:esp32 --output-dir salida radar
+          cp salida/radar.ino.bin firmware/radar.bin
+          echo "${{ steps.ver.outputs.nueva }}" > firmware/version.txt
+      - name: Publicar
+        if: steps.ver.outputs.compilar == 'si'
+        run: |
+          git config user.name "github-actions"; git config user.email "github-actions@users.noreply.github.com"
+          git add firmware/radar.bin firmware/version.txt
+          git commit -m "firmware ${{ steps.ver.outputs.nueva }} (compilado por GitHub)"
+          git push
