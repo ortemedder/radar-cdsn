@@ -17,7 +17,7 @@ struct Fac { char n[24]; float inf; };
 enum Tono : uint8_t {
   TN_NADA,       // sin aviso
   TN_AVISO,      // naranja: actividad inusual, bajada (y expansion pendiente, que no es alerta: ver "exp")
-  TN_DISPUTA,    // amarillo (texto negro): conflicto empatado
+  TN_DISPUTA,    // amarillo (texto negro): conflicto empatado ("EMPATE - COLABORA!", v3.0)
   TN_FAVOR,      // verde: defensa en curso, a un dia de ganar, victoria segura, actividad a favor
   TN_GRAVE,      // rojo: posible ataque, retirada, ventaja baja, dia decisivo, sistema en derrota
   TN_PEND        // morado: guerra o elecciones pendientes (empiezan en el proximo tick)
@@ -255,8 +255,8 @@ static void calculaAlerta(Sis &s, JsonObjectConst o) {
       juegoConf(s.juego, sizeof s.juego, g, p, s.dia);
       struct { const char *f, *tit; uint8_t tono; bool parp, alarma; } F[] = {
         {"victoria", "VICTORIA SEGURA", TN_FAVOR, false, false}, {"a_un_dia", "A UN DIA DE GANAR", TN_FAVOR, true, false},
-        {"defensa", "DEFENSA EN CURSO", TN_FAVOR, true, false},  {"disputado", "DISPUTADO", TN_DISPUTA, false, false},
-        {"igualado", "DISPUTADO", TN_DISPUTA, true, false},       {"decisivo", "DIA DECISIVO", TN_GRAVE, true, true},
+        {"defensa", "DEFENSA EN CURSO", TN_FAVOR, true, false},  {"disputado", "EMPATE - COLABORA!", TN_DISPUTA, false, false},
+        {"igualado", "EMPATE - COLABORA!", TN_DISPUTA, true, false},       {"decisivo", "DIA DECISIVO", TN_GRAVE, true, true},
         {"derrota", "SISTEMA EN DERROTA", TN_GRAVE, true, true},  {"sin_remedio", "SISTEMA EN DERROTA", TN_GRAVE, true, true}};
       int k = 0; while (k < 7 && strcmp(F[k].f, f)) k++;   // fase desconocida: la ultima (derrota)
       strcpy(s.alerta, F[k].tit); s.tono = F[k].tono; s.parpadea = F[k].parp; s.alarma = F[k].alarma;
