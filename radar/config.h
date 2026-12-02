@@ -9,7 +9,7 @@
 #include <HTTPUpdate.h>
 #include "datos.h"
 
-#define VERSION "v3.1"      // subir el numero en cada cambio
+#define VERSION "v3.2"      // subir el numero en cada cambio
 #if CONFIG_IDF_TARGET_ESP32S3
 #error "Este radar es para el ESP32 normal: Herramientas -> Placa -> ESP32 Dev Module"
 #endif
@@ -103,7 +103,7 @@ bool alertaFija = false;                           // alerta nueva: se queda has
 // v2.8: WiFi guardado en la placa, datos guardados, OTA y pantalla ESTADO
 char wifiNom[33] = "", wifiClave[65] = ""; bool girar = GIRAR_180;
 long cacheT = 0, tUltOk = 0; bool desdeCache = false; // datos guardados en la placa y ultima descarga buena
-uint16_t descOk = 0, descFallos = 0; int rssiUlt = 0; // contadores y senal WiFi de la ultima conexion
+uint16_t descOk = 0, descFallos = 0; int rssiUlt = 0; char ipUlt[16] = ""; // contadores y senal WiFi de la ultima conexion
 char verGit[12] = ""; uint32_t tVer = 0;            // version publicada en GitHub (firmware/version.txt)
 bool verExp = false; int nExp = 0;                 // expansion pendiente (de toda la faccion): sus aros solo si se toca la franja
 const int EXP_X = 4, EXP_Y = 4, EXP_W = 126, EXP_H = 14;   // franja EXPANSION PEND. (esquina del mapa, coordenadas del mapa)
