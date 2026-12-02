@@ -9,7 +9,7 @@
 #include <HTTPUpdate.h>
 #include "datos.h"
 
-#define VERSION "v3.3"      // subir el numero en cada cambio
+#define VERSION "v3.4"      // subir el numero en cada cambio
 #if CONFIG_IDF_TARGET_ESP32S3
 #error "Este radar es para el ESP32 normal: Herramientas -> Placa -> ESP32 Dev Module"
 #endif
@@ -64,6 +64,7 @@ const int ALE_B1 = 14, ALE_B2 = 170, ALE_B3 = 326;
 // salvapantallas: sin tocar 5 min, carrusel de 4 min (mapa 50 %, visitas 25 %, resumen 25 %)
 const uint32_t CARRUSEL_ESPERA = 5UL * 60 * 1000;
 const uint32_t CAR_MAPA_S = 120, CAR_VIS_S = 60, CAR_RES_S = 60;   // segundos de cada pantalla
+const uint32_t CAR_CONF_S = 45;                    // v3.4: pagina CONFLICTOS (solo si hay alguno)
 const uint32_t CAR_ALE_S = 30;                     // alerta de posible ataque (solo mientras haya alguno)
 
 // barrido
@@ -80,7 +81,7 @@ uint16_t estela[N_ESTELA];
 float SENO[360], COSENO[360];                      // tablas: se calculan una vez
 
 // ---------- estado ----------
-enum Modo : uint8_t { MAPA, FICHA, LISTA, VISITAS, RESUMEN, ALERTA, ESTADO, APAGADA };
+enum Modo : uint8_t { MAPA, FICHA, LISTA, VISITAS, RESUMEN, ALERTA, ESTADO, APAGADA, CONFLICTOS };
 Modo modo = MAPA;
 int zoomDef = 6, zoom = 6;
 float centroX = 0, centroZ = 0, defX = 0, defZ = 0;
@@ -95,6 +96,7 @@ int ordenLista[MAX_SIS], nLista = 0, pagLista = 0; // lista de controlados
 uint32_t alertasAntes[MAX_SIS]; int nAntes = -1;   // alertas de la descarga anterior (hash del nombre)
 uint32_t nuevas[MAX_SIS]; int nNuevas = 0;         // alertas nuevas aun no vistas
 int ordenVis[MAX_SIS], nVis = 0, pagVis = 0;       // pagina VISITAS
+int ordenConf[MAX_SIS], nConf = 0, pagConf = 0;    // v3.4: pagina CONFLICTOS
 bool carrusel = false;                             // salvapantallas en marcha
 uint32_t tUltToque = 0, tCarrusel = 0;
 uint32_t ataqAntes[MAX_SIS]; int nAtaqAntes = 0;   // posibles ataques de la descarga anterior (hash del nombre)
@@ -110,7 +112,7 @@ const int EXP_X = 4, EXP_Y = 4, EXP_W = 126, EXP_H = 14;   // franja EXPANSION P
 
 // ---------- funciones que se usan antes de definirse ----------
 void pantallaMapa(); void pantallaFicha(int i); void pantallaLista(); void panel();
-void pantallaVisitas(); void pantallaResumen(bool mover); void pantallaAlerta();
+void pantallaVisitas(); void pantallaResumen(bool mover); void pantallaAlerta(); void pantallaConflictos();
 void titulo(const char *izq, const char *extra = nullptr);
 void ordenaAlertas(); void iconoWifi(int e); void revisaAtaques(); void pantallaEstado(); bool hayNueva(); void miraVersion(); void guardaCache(); bool escuchaParado();
 bool parpOn(); void bandaFicha(const Sis &s, bool on);

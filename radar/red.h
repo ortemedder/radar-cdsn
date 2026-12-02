@@ -71,6 +71,7 @@ void actualiza(bool primera) {
   else if (modo == LISTA) pantallaLista();
   else if (modo == VISITAS) pantallaVisitas();
   else if (modo == RESUMEN) pantallaResumen(false);
+  else if (modo == CONFLICTOS) pantallaConflictos();
   else if (modo == ALERTA) pantallaAlerta();
   else if (modo == ESTADO) pantallaEstado();
   if (!ok && modo == MAPA) titulo("RADAR CDSN", ultimoError);

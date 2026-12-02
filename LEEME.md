@@ -102,3 +102,4 @@ Imágenes de prueba en `imagenes/`.
 - v3.1: **se actualiza sola**: cuando GitHub tiene versión nueva, el radar la instala él solo (si no hay alarmas y nadie ha tocado la pantalla en 2 min). GitHub compila `firmware/radar.bin` y sube `version.txt` solo al hacer Merge (Action «Compilar radar»).
 - v3.2: la pantalla ESTADO enseña la IP del radar (la de la última conexión; el WiFi se apaga entre descargas).
 - v3.3: mira la versión de GitHub **antes** de bajar los datos (con la RAM sin trocear; salía «?») y escribe el motivo si falla. Si el escucha lleva más de 1 h sin actualizar, el título pone **ESCUCHA PARADO** en rojo (y ESTADO también).
+- v3.4: página **CONFLICTOS**: todas las guerras y elecciones (en marcha y pendientes) con aviso, marcador, día, contra quién y qué hay en juego, de más a menos urgente; tocar una abre su ficha. Se llega tocando el título en VISITAS (mapa → visitas → conflictos → resumen) y entra en el carrusel (45 s) solo si hay alguna.

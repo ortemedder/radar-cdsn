@@ -67,7 +67,7 @@ void pantallaVisitas() {
   }
   tft.setTextColor(NAR_OSC); tft.setTextDatum(TL_DATUM);
   tft.drawString("ATAQUE? baja inf. / A FAVOR sube", LSIG_X + LSIG_W + 8, VOLVER_Y + 4, 1);
-  tft.drawString("titulo: RESUMEN", LSIG_X + LSIG_W + 8, VOLVER_Y + 18, 1);
+  tft.drawString("titulo: CONFLICTOS", LSIG_X + LSIG_W + 8, VOLVER_Y + 18, 1);
   dibujaBotones(VISITAS);
 }
 
@@ -240,11 +240,15 @@ void tickCarrusel(uint32_t m) {
     return;
   }
   uint32_t ale = datos.alarmas ? CAR_ALE_S : 0;
-  uint32_t f = ((m - tCarrusel) / 1000) % (CAR_MAPA_S + ale + CAR_VIS_S + CAR_RES_S);
-  Modo q = f < CAR_MAPA_S ? MAPA : f < CAR_MAPA_S + ale ? ALERTA : f < CAR_MAPA_S + ale + CAR_VIS_S ? VISITAS : RESUMEN;
+  bool hayConf = false; for (int i = 0; i < datos.n && !hayConf; i++) hayConf = datos.s[i].confActivo || datos.s[i].confPend;
+  uint32_t cnf = hayConf ? CAR_CONF_S : 0;         // v3.4: CONFLICTOS solo si hay alguno
+  uint32_t f = ((m - tCarrusel) / 1000) % (CAR_MAPA_S + ale + CAR_VIS_S + cnf + CAR_RES_S);
+  Modo q = f < CAR_MAPA_S ? MAPA : f < CAR_MAPA_S + ale ? ALERTA : f < CAR_MAPA_S + ale + CAR_VIS_S ? VISITAS
+         : f < CAR_MAPA_S + ale + CAR_VIS_S + cnf ? CONFLICTOS : RESUMEN;
   if (q == modo) return;
   if (q == MAPA) pantallaMapa();
   else if (q == ALERTA) { int i = sigAtaque(alertaHash); if (i >= 0) alertaHash = hashNombre(datos.s[i].nom); pantallaAlerta(); }   // cada vuelta, el siguiente
   else if (q == VISITAS) { pagVis = 0; pantallaVisitas(); }
+  else if (q == CONFLICTOS) { pagConf = 0; pantallaConflictos(); }
   else pantallaResumen(true);
 }
