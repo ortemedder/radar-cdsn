@@ -10,6 +10,7 @@
 //   panel.h    titulo, panel y alertas         ficha.h   ficha de sistema y lista
 //   red.h      WiFi y descarga                 mi_wifi.h TU WiFi (no se toca al actualizar)
 //   visitas.h  paginas VISITAS y RESUMEN, salvapantallas (carrusel)
+//   conflictos.h pagina CONFLICTOS (guerras y elecciones)
 //   estado.h   WiFi guardado, datos guardados, actualizacion sin cable (OTA) y pantalla ESTADO
 
 #include <new>
@@ -19,6 +20,7 @@
 #include "mapa.h"
 #include "panel.h"
 #include "ficha.h"
+#include "conflictos.h"
 #include "red.h"
 #include "visitas.h"
 #include "estado.h"
@@ -27,6 +29,7 @@ void toque(int x, int y) {
   if (pulsaBoton(x, y)) return;                    // botones de la tabla (todas las pantallas)
   if (modo == LISTA) { tocaLista(x, y); return; }
   if (modo == VISITAS) { tocaVisitas(x, y); return; }
+  if (modo == CONFLICTOS) { tocaConflictos(x, y); return; }
   if (modo == RESUMEN) { pantallaMapa(); return; }  // cualquier toque: al mapa
   if (modo == ALERTA || modo == ESTADO) return;   // solo los botones
   if (modo != MAPA) return;

@@ -14,13 +14,15 @@ void accZoomMenos() { if (zoom > 0) { zoom--; pantallaMapa(); } }
 void accCentro()    { zoom = zoomDef; centroX = defX; centroZ = defZ; pantallaMapa(); }
 void accLista()     { pagLista = 0; pantallaLista(); }
 void accSigAlerta() { if (datos.alertas > AL_N) { pagAlerta = (pagAlerta + 1) % ((datos.alertas + AL_N - 1) / AL_N); panel(); } }
-void accVolverFicha() { if (fichaVuelve == LISTA) pantallaLista(); else if (fichaVuelve == VISITAS) pantallaVisitas(); else pantallaMapa(); }
+void accVolverFicha() { if (fichaVuelve == LISTA) pantallaLista(); else if (fichaVuelve == VISITAS) pantallaVisitas(); else if (fichaVuelve == CONFLICTOS) pantallaConflictos(); else pantallaMapa(); }
 void accMapa()      { pantallaMapa(); }
 void accSigLista()  { pagLista++; pantallaLista(); }
 void accGrafica()   { fichaGrafica = !fichaGrafica; pantallaFicha(fichaSis); }
 void accVisitas()   { pagVis = 0; pantallaVisitas(); }
 void accResumen()   { pantallaResumen(true); }
 void accSigVis()    { pagVis++; pantallaVisitas(); }
+void accConflictos() { pagConf = 0; pantallaConflictos(); }
+void accSigConf()   { pagConf++; pantallaConflictos(); }
 int buscaHash(uint32_t h) { for (int i = 0; i < datos.n; i++) if (hashNombre(datos.s[i].nom) == h) return i; return -1; }
 int sigAtaque(uint32_t h) {                        // siguiente alarma despues de h (da la vuelta); -1 si no hay
   int i0 = buscaHash(h);
@@ -46,8 +48,11 @@ const Boton BOTONES[] = {
   {MAPA,  PX, TRAF_Y, PW, TICK_Y - TRAF_Y - 2, nullptr, accVisitas}, // TRAFICO HOY > = pagina VISITAS
   {VISITAS, VOLVER_X, VOLVER_Y, VOLVER_W, VOLVER_H, "VOLVER", accMapa},
   {VISITAS, LSIG_X, VOLVER_Y, LSIG_W, VOLVER_H, nullptr, accSigVis},   // siguientes de visitas
-  {MAPA,  0, 0, ANCHO, TIT_H - 4, nullptr, accVisitas},              // titulo: mapa -> visitas -> resumen
-  {VISITAS, 0, 0, ANCHO, TIT_H - 4, nullptr, accResumen},
+  {MAPA,  0, 0, ANCHO, TIT_H - 4, nullptr, accVisitas},              // titulo: mapa -> visitas -> conflictos -> resumen
+  {VISITAS, 0, 0, ANCHO, TIT_H - 4, nullptr, accConflictos},      // titulo: visitas -> conflictos -> resumen
+  {CONFLICTOS, 0, 0, ANCHO, TIT_H - 4, nullptr, accResumen},
+  {CONFLICTOS, VOLVER_X, VOLVER_Y, VOLVER_W, VOLVER_H, "VOLVER", accMapa},
+  {CONFLICTOS, LSIG_X, VOLVER_Y, LSIG_W, VOLVER_H, nullptr, accSigConf},   // siguientes
   {ALERTA, ALE_B1, ALE_BY, ALE_BW, ALE_BH, "VER FICHA", accAleFicha},
   {ALERTA, ALE_B2, ALE_BY, ALE_BW, ALE_BH, nullptr, accAleSig},      // SIGUIENTE (solo si hay mas de uno)
   {ALERTA, ALE_B3, ALE_BY, ALE_BW, ALE_BH, nullptr, accAleVisto},    // VISTO (relleno rojo, se dibuja aparte)
