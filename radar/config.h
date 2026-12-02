@@ -96,6 +96,7 @@ int ordenLista[MAX_SIS], nLista = 0, pagLista = 0; // lista de controlados
 uint32_t alertasAntes[MAX_SIS]; int nAntes = -1;   // alertas de la descarga anterior (hash del nombre)
 uint32_t nuevas[MAX_SIS]; int nNuevas = 0;         // alertas nuevas aun no vistas
 int ordenVis[MAX_SIS], nVis = 0, pagVis = 0;       // pagina VISITAS
+int ordenConf[MAX_SIS], nConf = 0, pagConf = 0;    // v3.4: pagina CONFLICTOS
 bool carrusel = false;                             // salvapantallas en marcha
 uint32_t tUltToque = 0, tCarrusel = 0;
 uint32_t ataqAntes[MAX_SIS]; int nAtaqAntes = 0;   // posibles ataques de la descarga anterior (hash del nombre)

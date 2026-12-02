@@ -2,7 +2,6 @@
 #pragma once
 
 const int CF_Y = 56, CF_PASO = 38, CF_FILAS = 6;  // filas de dos lineas
-int ordenConf[MAX_SIS], nConf = 0, pagConf = 0;
 
 static int urgencia(const Sis &s) {               // mas alto = mas arriba
   if (s.alarma) return 5;                          // dia decisivo / sistema en derrota
