@@ -25,6 +25,7 @@ bool descarga() {
                                                    // (v2.6.1: en 4 trozos pequenos, que caben aunque el WiFi deje la RAM troceada)
   Serial.printf("RAM libre antes de descargar: %u (bloque mayor %u)\n", ESP.getFreeHeap(), ESP.getMaxAllocHeap());
   if (!conectaWifi()) { strcpy(ultimoError, "sin WiFi"); apagaWifi(); return false; }
+  miraVersion();                                   // v3.3: antes de la descarga grande (la RAM aun no esta troceada)
   WiFiClientSecure cli; cli.setInsecure();
   HTTPClient http; http.useHTTP10(true); http.setTimeout(20000);
   if (!http.begin(cli, URL)) { strcpy(ultimoError, "URL"); apagaWifi(); return false; }
@@ -36,7 +37,6 @@ bool descarga() {
   bool ok = cargaDatos(datos, flujo, hoy, ultimoError, sizeof ultimoError);
   http.end();
   cli.stop();
-  if (ok) miraVersion();                           // de paso, mira si hay version nueva (cada 6 h)
   apagaWifi();                                   // descarga hecha: WiFi apagado hasta la proxima
   if (ok) ultimoError[0] = 0;
   Serial.printf("Descarga %s: %d sistemas, %d alertas, RAM libre %u\n", ok ? "OK" : ultimoError, datos.n, datos.alertas, ESP.getFreeHeap());
