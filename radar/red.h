@@ -9,7 +9,7 @@ bool conectaWifi() {
   for (int i = 0; i < 40 && WiFi.status() != WL_CONNECTED; i++) delay(250);
   bool ok = WiFi.status() == WL_CONNECTED;
   iconoWifi(ok ? 2 : 0);
-  if (ok) { delay(300); rssiUlt = WiFi.RSSI(); }   // un respiro para que la red (DNS) este lista
+  if (ok) { delay(300); rssiUlt = WiFi.RSSI(); strncpy(ipUlt, WiFi.localIP().toString().c_str(), sizeof ipUlt - 1); }   // v3.2: IP para ESTADO   // un respiro para que la red (DNS) este lista
   return ok;
 }
 

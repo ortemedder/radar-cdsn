@@ -127,7 +127,7 @@ void pantallaEstado() {
   snprintf(t, sizeof t, "%s   (GitHub: %s)", VERSION, verGit[0] ? verGit : "sin mirar");
   filaEstado(0, "Version", t, hayNueva() ? VERDE : BLANCO);
   const char *cal = rssiUlt >= -60 ? "buena" : rssiUlt >= -72 ? "normal" : "flojita";
-  if (rssiUlt) snprintf(t, sizeof t, "%s  %d dBm (%s)", wifiNom, rssiUlt, cal); else snprintf(t, sizeof t, "%s  (sin conectar aun)", wifiNom);
+  if (rssiUlt) snprintf(t, sizeof t, "%s  IP %s  %d dBm (%s)", wifiNom, ipUlt, rssiUlt, cal); else snprintf(t, sizeof t, "%s  (sin conectar aun)", wifiNom);
   filaEstado(1, "WiFi", t, rssiUlt && rssiUlt < -72 ? AMAR : BLANCO);
   if (tUltOk) { horaLocal(h, sizeof h, tUltOk); duracion(d, sizeof d, ahora() - tUltOk); snprintf(t, sizeof t, "%s (hace %s)", h, d); }
   else strcpy(t, "ninguna aun");
