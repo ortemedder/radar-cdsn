@@ -11,6 +11,8 @@ void iconoWifi(int e) {
   if (e == 0) { tft.drawLine(WIFI_X - 1, WIFI_Y + 17, WIFI_X + 22, WIFI_Y, ROJO); tft.drawLine(WIFI_X, WIFI_Y + 17, WIFI_X + 23, WIFI_Y, ROJO); }
 }
 
+bool escuchaParado() { return ahora() && datos.t && ahora() - datos.t > 3600; }
+
 void titulo(const char *izq, const char *extra) {
   bool esMapa = !strcmp(izq, "RADAR CDSN");
   tft.fillRect(0, 0, ANCHO, TIT_H, TFT_BLACK);
@@ -19,9 +21,10 @@ void titulo(const char *izq, const char *extra) {
   char t[48], h[8], hace[24];
   horaLocal(h, sizeof h, ahora());
   haceTexto(hace, sizeof hace, datos.t);
+  bool viejo = !extra && escuchaParado();          // v3.3: el escucha no actualiza desde hace mas de 1 h
   if (extra) snprintf(t, sizeof t, "%s", extra);
+  else if (viejo) snprintf(t, sizeof t, "ESCUCHA PARADO  %s", hace);
   else snprintf(t, sizeof t, "%s%s  act. %s", pausa ? "PAUSA  " : "", h, hace);
-  bool viejo = !extra && ahora() && datos.t && ahora() - datos.t > 3600;   // escucha parado > 1 h
   tft.setTextColor(viejo ? ROJO : ROSA); tft.setTextDatum(TR_DATUM);
   tft.drawString(t, ANCHO - 4, 6, 2);
   tft.drawFastHLine(0, TIT_H, ANCHO, NAR_OSC);

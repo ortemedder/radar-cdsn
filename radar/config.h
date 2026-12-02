@@ -9,7 +9,7 @@
 #include <HTTPUpdate.h>
 #include "datos.h"
 
-#define VERSION "v3.2"      // subir el numero en cada cambio
+#define VERSION "v3.3"      // subir el numero en cada cambio
 #if CONFIG_IDF_TARGET_ESP32S3
 #error "Este radar es para el ESP32 normal: Herramientas -> Placa -> ESP32 Dev Module"
 #endif
@@ -112,5 +112,5 @@ const int EXP_X = 4, EXP_Y = 4, EXP_W = 126, EXP_H = 14;   // franja EXPANSION P
 void pantallaMapa(); void pantallaFicha(int i); void pantallaLista(); void panel();
 void pantallaVisitas(); void pantallaResumen(bool mover); void pantallaAlerta();
 void titulo(const char *izq, const char *extra = nullptr);
-void ordenaAlertas(); void iconoWifi(int e); void revisaAtaques(); void pantallaEstado(); bool hayNueva(); void miraVersion(); void guardaCache();
+void ordenaAlertas(); void iconoWifi(int e); void revisaAtaques(); void pantallaEstado(); bool hayNueva(); void miraVersion(); void guardaCache(); bool escuchaParado();
 bool parpOn(); void bandaFicha(const Sis &s, bool on);

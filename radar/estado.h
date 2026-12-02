@@ -77,13 +77,16 @@ void miraVersion() {                               // con el WiFi ya encendido (
   if (tVer && millis() - tVer < CADA_VER_MS) return;
   WiFiClientSecure cli; cli.setInsecure();
   HTTPClient http; http.setTimeout(10000);
-  if (!http.begin(cli, URL_VER)) return;
-  if (http.GET() == 200) {
+  Serial.printf("Mirando version (bloque mayor %u)\n", ESP.getMaxAllocHeap());
+  if (!http.begin(cli, URL_VER)) { Serial.println("Version en GitHub: ? (URL)"); return; }
+  int cod = http.GET();
+  if (cod == 200) {
     String v = http.getString(); v.trim();
     if (v.length() > 1 && v.length() < sizeof verGit && v[0] == 'v') { strcpy(verGit, v.c_str()); tVer = millis(); }
   }
-  http.end();
-  Serial.printf("Version en GitHub: %s\n", verGit[0] ? verGit : "?");
+  http.end(); cli.stop();
+  if (tVer && cod == 200) Serial.printf("Version en GitHub: %s\n", verGit);
+  else Serial.printf("Version en GitHub: ? (HTTP %d %s)\n", cod, cod < 0 ? http.errorToString(cod).c_str() : "");
 }
 
 void barraOta(int hecho, int total) {
@@ -137,7 +140,8 @@ void pantallaEstado() {
   filaEstado(4, "Ultimo error", ultimoError[0] ? ultimoError : "ninguno", ultimoError[0] ? ROJO : VERDE);
   if (datos.t) { haceTexto(d, sizeof d, datos.t); snprintf(t, sizeof t, "%d sistemas (caben %d), escucha %s", datos.n, datos.cap, d); }
   else strcpy(t, "sin datos");
-  filaEstado(5, "Datos", t, BLANCO);
+  if (escuchaParado()) strncat(t, "  PARADO", sizeof t - strlen(t) - 1);
+  filaEstado(5, "Datos", t, escuchaParado() ? ROJO : BLANCO);
   if (cacheT) { haceTexto(d, sizeof d, cacheT); snprintf(t, sizeof t, "guardados (%s)%s", d, desdeCache ? ", arranco con ellos" : ""); }
   else strcpy(t, fsOk ? "aun no guardados" : "memoria con fallo");
   filaEstado(6, "Datos guardados", t, fsOk ? BLANCO : ROJO);

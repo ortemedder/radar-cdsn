@@ -4,6 +4,8 @@ on:
   push:
     branches: [main]
     paths: ['radar/**', 'User_Setup.h', '.github/workflows/compilar.yml']
+  pull_request:                 # en los PR solo se comprueba que compila (no se publica)
+    paths: ['radar/**', 'User_Setup.h', '.github/workflows/compilar.yml']
   workflow_dispatch:
 permissions:
   contents: write
@@ -40,7 +42,7 @@ jobs:
           cp salida/radar.ino.bin firmware/radar.bin
           echo "${{ steps.ver.outputs.nueva }}" > firmware/version.txt
       - name: Publicar
-        if: steps.ver.outputs.compilar == 'si'
+        if: steps.ver.outputs.compilar == 'si' && github.event_name != 'pull_request'
         run: |
           git config user.name "github-actions"; git config user.email "github-actions@users.noreply.github.com"
           git add firmware/radar.bin firmware/version.txt
