@@ -272,6 +272,12 @@ static void calculaAlerta(Sis &s, JsonObjectConst o) {
       snprintf(s.aviso, sizeof s.aviso, "contra %s - empieza en el proximo tick", tmp);
       s.nivel = 2; s.tono = TN_PEND; s.ataque = 0; return;
     }
+    // v3.5: estado vacio = el juego lo da por TERMINADO (marcador final); igual que la web v2.11
+    const char *res = g > p ? "VICTORIA" : p > g ? "DERROTA" : "EMPATE";
+    strcpy(s.alerta, res);
+    snprintf(s.aviso, sizeof s.aviso, "%d-%d terminada  %s contra %s", g, p, tt, tmp);
+    snprintf(s.conf, sizeof s.conf, "%s terminada contra %s", t, tmp);
+    s.nivel = p > g ? 2 : 1; s.tono = g > p ? TN_FAVOR : p > g ? TN_GRAVE : TN_DISPUTA; s.ataque = 0; return;
   }
   JsonArrayConst act = o["activos"], pen = o["pendientes"];
   // 2) retirada
