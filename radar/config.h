@@ -9,7 +9,7 @@
 #include <HTTPUpdate.h>
 #include "datos.h"
 
-#define VERSION "v3.8"      // subir el numero en cada cambio
+#define VERSION "v3.8.1"      // subir el numero en cada cambio
 #if CONFIG_IDF_TARGET_ESP32S3
 #error "Este radar es para el ESP32 normal: Herramientas -> Placa -> ESP32 Dev Module"
 #endif
@@ -23,6 +23,8 @@ const char *URL = "https://raw.githubusercontent.com/ortemedder/cdsn-datos/main/
 const uint32_t CADA_MS = 10UL * 60 * 1000;         // descarga cada 10 min (WiFi apagado entre medias)
 const uint32_t REINTENTO_MS = 60UL * 1000;         // si falla, reintenta al minuto
 uint16_t CAL[5] = {374, 3413, 468, 3160, 3};       // calibracion del tactil
+const int Z_MIN = 5000;                            // PRUEBA v3.8.1: presion minima para contar un toque. En reposo este panel da 3600 y con el
+                                                   // dedo 5400. Un panel sano nunca pasa de 4095: con el, volver a unos 600
 const int BOTON_BOOT = 0;
 const int PIN_IRQ_TACTIL = 4;                      // aviso del tactil (pin 11 de la pantalla): solo para el diagnostico de ESTADO
 const uint32_t LARGO_MS = 1500, BOOT_LARGO_MS = 2000;   // pulsacion larga: dedo / boton BOOT

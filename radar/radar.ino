@@ -143,7 +143,7 @@ void loop() {
   static uint32_t tToque = 0, tSuelta = 0;
   static uint16_t ux, uy;                          // ultimo punto tocado
   uint16_t x, y;
-  bool t = tft.getTouch(&x, &y);
+  bool t = leeToque(&x, &y);                       // PRUEBA v3.8.1: toque = presion > Z_MIN
   if (t && girar) { x = ANCHO - 1 - x; y = ALTO - 1 - y; }   // el tactil se calibro sin girar
   if (t) { ux = x; uy = y; tSuelta = m; }
   if (t) tUltToque = m;
@@ -161,7 +161,7 @@ void loop() {
     else if (uy < TIT_H + 6) abreEstado();         // tambien desde el salvapantallas
     else if (!despierta) apagar();
   }
-  if (!t && tocando && m - tSuelta > 80) { tocando = false; if (!largo && !despierta && modo != APAGADA) toque(ux, uy); }
+  if (!t && tocando && m - tSuelta > 80) { tocando = false; if (!largo && !despierta && modo != APAGADA && modo != ESTADO) toque(ux, uy); }
 
   // descarga cada 10 min
   if (m - tDescarga > CADA_MS) actualiza(false);

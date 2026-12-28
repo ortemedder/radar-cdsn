@@ -116,62 +116,84 @@ void actualizaFirmware() {
   }
 }
 
-// ---------- diagnostico del tactil (v3.8, lineas "Tactil" de ESTADO) ----------
-// El chip tactil contesta por MISO (pin 21 de la pantalla) cuando se le elige con su CS (pin 26). Aparte, su
-// pin 11 (IRQ) baja solo cuando el panel nota el dedo. Con las dos cosas se sabe por donde falla.
-const uint16_t Z_TOQUE = 600;                      // presion minima que usa getTouch()
-struct { bool contesta, dedo; uint16_t z, zMax; bool irqAlto, irqVisto, toque; } tac;
+// ---------- lectura propia del tactil (PRUEBA v3.8.1) ----------
+// No se usa getTouch(): tras un toque baja su umbral a 20 (con este panel no se soltaria nunca) y descarta el toque
+// si X/Y bailan mas de 20 o caen fuera de la zona calibrada. Aqui solo decide la presion; la posicion se da por buena.
+struct Crudo { int z1, z2, z; };
+struct { int x, y, baila, px, py; bool hay; } ultToque;   // ultimo toque: X/Y crudas (mediana), cuanto bailan y punto de pantalla
 
-void reiniciaTactil() { memset(&tac, 0, sizeof tac); }
-
-// Con la resistencia interna hacia arriba, si nadie contesta se leen todo unos (8191); el chip da como mucho 4095
-bool chipContesta() {
-  uint16_t x, y;
-  gpio_set_pull_mode((gpio_num_t)TFT_MISO, GPIO_PULLUP_ONLY); delayMicroseconds(50);
-  tft.getTouchRaw(&x, &y);
-  gpio_set_pull_mode((gpio_num_t)TFT_MISO, GPIO_FLOATING);
-  return x != 8191 || y != 8191;
+Crudo leePresion() {                               // misma cuenta que getTouchRawZ(), con z1 y z2 por separado
+  Crudo c; SPIClass &s = tft.getSPIinstance();
+  s.beginTransaction(SPISettings(SPI_TOUCH_FREQUENCY, MSBFIRST, SPI_MODE0));
+  digitalWrite(TOUCH_CS, LOW);
+  s.transfer(0xb0); c.z1 = s.transfer16(0xc0) >> 3; c.z2 = s.transfer16(0) >> 3;
+  digitalWrite(TOUCH_CS, HIGH);
+  s.endTransaction();
+  c.z = 4095 + c.z1 - c.z2;
+  return c;
 }
+
+void ordena(int *v, int n) { for (int i = 1; i < n; i++) for (int j = i; j > 0 && v[j] < v[j - 1]; j--) { int t = v[j]; v[j] = v[j - 1]; v[j - 1] = t; } }
+
+// X/Y crudas: mediana de 9 lecturas; "baila" = lo que se separan las 5 centrales
+void leePosicion(int &x, int &y, int &baila) {
+  int vx[9], vy[9];
+  for (int i = 0; i < 9; i++) { uint16_t a, b; tft.getTouchRaw(&a, &b); vx[i] = a; vy[i] = b; }
+  ordena(vx, 9); ordena(vy, 9);
+  x = vx[4]; y = vy[4]; baila = max(vx[6] - vx[2], vy[6] - vy[2]);
+}
+
+// Como convertRawXY() de la libreria, pero lo que cae fuera se lleva al borde en vez de descartarlo
+void aPantalla(int x, int y, int &px, int &py) {
+  if (CAL[4] & 1) { int t = x; x = y; y = t; }
+  px = (x - CAL[0]) * ANCHO / CAL[1]; py = (y - CAL[2]) * ALTO / CAL[3];
+  if (CAL[4] & 2) px = ANCHO - px;
+  if (CAL[4] & 4) py = ALTO - py;
+  px = constrain(px, 0, ANCHO - 1); py = constrain(py, 0, ALTO - 1);
+}
+
+bool leeToque(uint16_t *x, uint16_t *y) {          // hay toque si 3 lecturas seguidas pasan de Z_MIN
+  for (int i = 0; i < 3; i++) if (leePresion().z <= Z_MIN) return false;
+  leePosicion(ultToque.x, ultToque.y, ultToque.baila);
+  aPantalla(ultToque.x, ultToque.y, ultToque.px, ultToque.py);
+  *x = ultToque.px; *y = ultToque.py;
+  if (girar) { ultToque.px = ANCHO - 1 - ultToque.px; ultToque.py = ALTO - 1 - ultToque.py; }   // para pintarlo en ESTADO
+  ultToque.hay = true;
+  return true;
+}
+
+// ---------- diagnostico del tactil en ESTADO: presion, z1, z2, X e Y en vivo ----------
+int zReposoMin, zMax; bool irqVisto;
+void reiniciaTactil() { zReposoMin = 9999; zMax = 0; irqVisto = false; ultToque.hay = false; }
 
 bool irqBajo() { for (int i = 0; i < 5; i++) { if (digitalRead(PIN_IRQ_TACTIL)) return false; delayMicroseconds(200); } return true; }
 
-void leeTactil() {
-  tac.contesta = chipContesta();
-  tac.z = tac.contesta ? tft.getTouchRawZ() : 0; if (tac.z < 20) tac.z = 0;   // sin temblores en reposo
-  tac.zMax = max(tac.zMax, tac.z);
-  tac.dedo = irqBajo();
-  if (!tac.dedo) tac.irqAlto = true;
-  else if (tac.irqAlto) tac.irqVisto = true;       // solo cuenta si antes estaba suelto (si no, seria un cable a masa)
+void lineaTactil(int k, const char *t, int ancho, uint16_t c) {   // con fondo y relleno: se repinta sin parpadear
+  tft.setTextDatum(TL_DATUM); tft.setTextColor(c, TFT_BLACK); tft.setTextPadding(ancho);
+  tft.drawString(t, 90, 36 + k * 22, 2);
+  tft.setTextPadding(0);
 }
 
-const char *diagTactil(uint16_t &c) {
-  c = VERDE; if (tac.toque) return "BIEN: el toque llega";
-  c = ROJO;
-  if (!tac.contesta) return tac.irqVisto ? "nota el dedo, NO contesta: cable 21 o 26" : "NO contesta: cable 21 o 26, o el chip";
-  c = AMAR;
-  if (tac.zMax > Z_TOQUE) return "nota el dedo, pero la lectura no es firme";
-  if (tac.irqVisto || tac.zMax > 100) return "nota algo, pero muy flojo";
-  return "contesta. Aprieta fuerte la pantalla";
+void pintaTactil(bool toque) {
+  char t[80];
+  Crudo c = leePresion();
+  zReposoMin = min(zReposoMin, c.z); zMax = max(zMax, c.z);
+  bool irq = irqBajo(); irqVisto |= irq;
+  snprintf(t, sizeof t, "presion %d (min %d, max %d)  %s", c.z, zReposoMin, zMax, toque ? "TOQUE" : "sin toque");
+  lineaTactil(9, t, ANCHO - 90, toque ? VERDE : BLANCO);
+  snprintf(t, sizeof t, "z1 %d   z2 %d   pin 11: %s", c.z1, c.z2, irq ? "DEDO" : irqVisto ? "suelto (antes si)" : "suelto");
+  lineaTactil(10, t, ANCHO - 90, BLANCO);
+  if (ultToque.hay) snprintf(t, sizeof t, "ultimo toque: X %d Y %d baila %d", ultToque.x, ultToque.y, ultToque.baila);
+  else { int x, y, b; leePosicion(x, y, b); snprintf(t, sizeof t, "sin tocar: X %d Y %d baila %d", x, y, b); }
+  lineaTactil(11, t, 275, ultToque.hay ? VERDE : BLANCO);
 }
 
-void filaEstado(int k, const char *nom, const char *val, uint16_t c);
-void pintaTactil() {
-  char t[64]; uint16_t c; const char *d = diagTactil(c);
-  tft.fillRect(150, 36 + 9 * 22, ANCHO - 150, 40, TFT_BLACK);
-  filaEstado(9, "Tactil", d, c);
-  snprintf(t, sizeof t, "presion %u (max %u)  pin 11: %s", tac.z, tac.zMax, tac.dedo ? "DEDO" : tac.irqVisto ? "suelto (antes si)" : "suelto");
-  filaEstado(10, "", t, BLANCO);
-}
-
-void tickEstado(uint32_t m, bool toque) {          // 5 veces por segundo; repinta solo si cambia algo
+void tickEstado(uint32_t m, bool toque) {          // 5 veces por segundo
   static uint32_t t = 0;
-  if (toque) tac.toque = true;
   if (m - t < 200) return;
   t = m;
-  auto antes = tac;
-  leeTactil();
-  if (tac.dedo && tac.irqAlto) tFicha = millis();  // mientras se prueba, no se va al mapa
-  if (memcmp(&antes, &tac, sizeof tac) || toque) pintaTactil();
+  if (toque) { tFicha = millis(); tft.fillCircle(ultToque.px, ultToque.py, 3, NAR); }   // punto donde el radar cree que tocas
+  pintaTactil(toque);
 }
 
 // ---------- pantalla ESTADO (toque largo en el titulo, o BOOT 2 segundos) ----------
@@ -209,7 +231,8 @@ void pantallaEstado() {
   filaEstado(7, "RAM", t, ESP.getMaxAllocHeap() < 40000 ? AMAR : BLANCO);
   duracion(d, sizeof d, millis() / 1000);
   filaEstado(8, "Encendido", d, BLANCO);
-  leeTactil(); pintaTactil();
+  tft.setTextDatum(TL_DATUM); tft.setTextColor(NAR_MED); tft.drawString("Tactil", 8, 36 + 9 * 22, 2);
+  pintaTactil(false);
   if (hayNueva()) { snprintf(t, sizeof t, "ACTUALIZAR %s", verGit); boton(LSIG_X, VOLVER_Y, 250, VOLVER_H, t, VERDE, 2); }
   dibujaBotones(ESTADO);
 }
