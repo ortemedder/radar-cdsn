@@ -351,6 +351,16 @@ static void llenaSistema(Sis &s, JsonObjectConst o, const char *clave, const cha
   calculaAlerta(s, o);
 }
 
+// v3.6: conflicto pendiente con el dato anterior al ultimo tick: ya no se sabe si empezo, hay que visitarlo (igual que la web).
+// Se hace al final de la lectura porque el tick global viene en el archivo despues de los sistemas.
+static void pendSinConfirmar(Sis &s, long tick) {
+  if (!s.confPend || !tick || s.t >= tick) return;
+  const char *c = strstr(s.conf, "contra ");
+  strcpy(s.alerta, "SIN CONFIRMAR");
+  snprintf(s.aviso, sizeof s.aviso, "hay que visitarlo - %s", c ? c : "");
+  s.nivel = 1; s.tono = TN_AVISO;                    // aviso leve, como en la web
+}
+
 // hoy = "AAAA-MM-DD" en UTC (Elite usa UTC)
 template <typename Fuente>
 static bool cargaDatos(Datos &d, Fuente &in, const char *hoy, char *err, size_t errmax) {
@@ -383,6 +393,7 @@ static bool cargaDatos(Datos &d, Fuente &in, const char *hoy, char *err, size_t 
   long t = 0, tg = 0;
   if (L.busca("\"t\"") && L.salta() == ':') t = (long)L.numero();
   if (L.busca("\"tick_global\"") && L.salta() == ':') tg = (long)L.numero();
+  for (int i = 0; i < n; i++) pendSinConfirmar(d.s[i], tg);
   d.n = n; d.controlados = ctrl; d.alertas = al; d.trafHoy = traf; d.ataques = at; d.inusuales = inu; d.favor = fav; d.alarmas = ala; d.sinSitio = sin; d.ctrlFuera = cf;
   d.t = t; d.tickGlobal = tg;
   return true;
