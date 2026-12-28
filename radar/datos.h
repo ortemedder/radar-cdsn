@@ -351,10 +351,11 @@ static void llenaSistema(Sis &s, JsonObjectConst o, const char *clave, const cha
   calculaAlerta(s, o);
 }
 
-// v3.6: conflicto pendiente con el dato anterior al ultimo tick: ya no se sabe si empezo, hay que visitarlo (igual que la web).
+// v3.6: conflicto pendiente con el dato anterior al ultimo tick (o de mas de 24 h: siempre hay un tick): ya no se sabe si empezo, hay que visitarlo (igual que la web).
 // Se hace al final de la lectura porque el tick global viene en el archivo despues de los sistemas.
 static void pendSinConfirmar(Sis &s, long tick) {
-  if (!s.confPend || !tick || s.t >= tick) return;
+  long hora = (long)time(nullptr);                   // sin hora puesta sale casi 0: solo cuenta el tick
+  if (!s.confPend || (s.t >= tick && hora - s.t <= 86400)) return;
   const char *c = strstr(s.conf, "contra ");
   strcpy(s.alerta, "SIN CONFIRMAR");
   snprintf(s.aviso, sizeof s.aviso, "hay que visitarlo - %s", c ? c : "");
