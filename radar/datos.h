@@ -351,15 +351,19 @@ static void llenaSistema(Sis &s, JsonObjectConst o, const char *clave, const cha
   calculaAlerta(s, o);
 }
 
-// v3.6: conflicto pendiente con el dato anterior al ultimo tick (o de mas de 24 h: siempre hay un tick): ya no se sabe si empezo, hay que visitarlo (igual que la web).
+// Conflicto SIN CONFIRMAR: el dato es viejo y hay que visitar el sistema (mismas reglas que la web v2.73).
+// - pendiente (v3.6): dato anterior al ultimo tick, o de mas de 24 h (siempre hay un tick): ya debio empezar.
+// - en marcha (v3.7): han pasado mas dias de los que le quedaban: ya debio terminar.
 // Se hace al final de la lectura porque el tick global viene en el archivo despues de los sistemas.
-static void pendSinConfirmar(Sis &s, long tick) {
-  long hora = (long)time(nullptr);                   // sin hora puesta sale casi 0: solo cuenta el tick
-  if (!s.confPend || (s.t >= tick && hora - s.t <= 86400)) return;
+static bool sinConfirmar(Sis &s, long tick) {
+  long edad = (long)time(nullptr) - s.t;             // sin hora puesta sale negativa: solo cuenta el tick
+  bool viejo = s.confActivo ? edad > (DIAS_CONF + 1 - s.dia) * 86400L : s.confPend && (s.t < tick || edad > 86400L);
+  if (!viejo) return false;
   const char *c = strstr(s.conf, "contra ");
   strcpy(s.alerta, "SIN CONFIRMAR");
   snprintf(s.aviso, sizeof s.aviso, "hay que visitarlo - %s", c ? c : "");
-  s.nivel = 1; s.tono = TN_AVISO;                    // aviso leve, como en la web
+  s.nivel = 1; s.tono = TN_AVISO; s.parpadea = false; s.alarma = false;   // aviso leve, como en la web
+  return true;
 }
 
 // hoy = "AAAA-MM-DD" en UTC (Elite usa UTC)
@@ -394,7 +398,7 @@ static bool cargaDatos(Datos &d, Fuente &in, const char *hoy, char *err, size_t 
   long t = 0, tg = 0;
   if (L.busca("\"t\"") && L.salta() == ':') t = (long)L.numero();
   if (L.busca("\"tick_global\"") && L.salta() == ':') tg = (long)L.numero();
-  for (int i = 0; i < n; i++) pendSinConfirmar(d.s[i], tg);
+  for (int i = 0; i < n; i++) { bool a = d.s[i].alarma; if (sinConfirmar(d.s[i], tg)) ala -= a; }   // ya no es alarma
   d.n = n; d.controlados = ctrl; d.alertas = al; d.trafHoy = traf; d.ataques = at; d.inusuales = inu; d.favor = fav; d.alarmas = ala; d.sinSitio = sin; d.ctrlFuera = cf;
   d.t = t; d.tickGlobal = tg;
   return true;
