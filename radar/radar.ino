@@ -1,56 +1,30 @@
 // RADAR CDSN - Caballeros de Sion en una pantalla Kuman 3,5" con ESP32 WROOM-32U
-// Lee faccion.json de GitHub (ortemedder/cdsn-datos) cada 10 minutos.
+// Lee radar.txt de GitHub (ortemedder/cdsn-datos) cada 10 minutos: los sistemas con las mismas alertas que la web.
+// Sin tactil desde la v3.9 (el panel esta averiado): se maneja con el boton BOOT y pasa solo de pantalla.
 // Librerias: TFT_eSPI (Bodmer, con nuestro User_Setup.h) y ArduinoJson 7 (Benoit Blanchon).
 // Placa: ESP32 Dev Module · paquete esp32 2.0.17.
 //
 // Archivos (pestanas del Arduino IDE):
-//   radar.ino  arranque, bucle y toques        config.h  version, posiciones, colores, estado
-//   datos.h    lectura de faccion.json         utiles.h  ayudas (textos, horas, colores)
-//   botones.h  tabla de botones                mapa.h    radar, nombres y aros
-//   panel.h    titulo, panel y alertas         ficha.h   ficha de sistema y lista
-//   red.h      WiFi y descarga                 mi_wifi.h TU WiFi (no se toca al actualizar)
-//   visitas.h  paginas VISITAS y RESUMEN, salvapantallas (carrusel)
-//   conflictos.h pagina CONFLICTOS (guerras y elecciones)
-//   estado.h   WiFi guardado, datos guardados, actualizacion sin cable (OTA) y pantalla ESTADO
+//   radar.ino  arranque y bucle                config.h  version, posiciones, colores, tiempos
+//   datos.h    lectura de radar.txt            reserva.h plan B: faccion.json si no hay radar.txt
+//   utiles.h   ayudas (textos, horas, colores) mapa.h    radar, nombres y aros
+//   panel.h    titulo, panel derecho, titular del SITREP y senal de RAXXLA
+//   ficha.h    ficha de sistema y lista        conflictos.h pagina CONFLICTOS (guerras y elecciones)
+//   visitas.h  VISITAS, RESUMEN, CAMBIOS, alerta, modo noche, pase automatico y boton BOOT
+//   red.h      WiFi y descarga                 estado.h  WiFi guardado, actualizacion sin cable (OTA) y ESTADO
+//   mi_wifi.h  TU WiFi (no se toca al actualizar)
 
 #include <new>
 #include "config.h"
+#include "reserva.h"
 #include "utiles.h"
-#include "botones.h"
 #include "mapa.h"
 #include "panel.h"
 #include "ficha.h"
 #include "conflictos.h"
-#include "red.h"
 #include "visitas.h"
 #include "estado.h"
-
-void toque(int x, int y) {
-  if (pulsaBoton(x, y)) return;                    // botones de la tabla (todas las pantallas)
-  if (modo == LISTA) { tocaLista(x, y); return; }
-  if (modo == VISITAS) { tocaVisitas(x, y); return; }
-  if (modo == CONFLICTOS) { tocaConflictos(x, y); return; }
-  if (modo == RESUMEN) { pantallaMapa(); return; }  // cualquier toque: al mapa
-  if (modo == ALERTA || modo == ESTADO) return;   // solo los botones
-  if (modo != MAPA) return;
-  fichaVuelve = MAPA;
-  for (int k = 0; k < AL_N; k++) {                 // cajas de alerta
-    int i = orden[pagAlerta * AL_N + k];
-    if (i >= 0 && dentro(x, y, PX, AL_Y + k * AL_PASO, PW, AL_H + 2)) { pantallaFicha(i); return; }
-  }
-  if (nExp && dentro(x, y, MX + EXP_X - 4, MY + EXP_Y - 4, EXP_W + 8, EXP_H + 8)) {   // franja de expansion: ver / ocultar sus aros
-    verExp = !verExp; calculaPantalla(); dibujaMapaEntero(); return;
-  }
-  if (dentro(x, y, MX, MY, MW, MH)) {              // mapa: sistema o centrar ahi
-    int i = sistemaEn(x, y);
-    if (i >= 0) { pantallaFicha(i); return; }
-    float k = ZOOMS[zoom];
-    centroX += (x - CX) / k; centroZ -= (y - CY) / k;
-    pantallaMapa();
-  }
-}
-
-void apagar() { modo = APAGADA; alertaFija = false; tft.fillScreen(TFT_BLACK); }
+#include "red.h"
 
 void colores() {
   NAR = tft.color565(255, 140, 0);    NAR_MED = tft.color565(170, 95, 10);  NAR_OSC = tft.color565(80, 45, 0);
@@ -89,9 +63,9 @@ void setup() {
   if (pDatos && !pDatos->s) { delete pDatos; pDatos = nullptr; }
   if (pDatos) Serial.printf("Tabla para %d sistemas (%u bytes), RAM libre %u (bloque mayor %u)\n", pDatos->cap,
                             (unsigned)(pDatos->cap * sizeof(Sis)), ESP.getFreeHeap(), ESP.getMaxAllocHeap());
-  pinMode(BOTON_BOOT, INPUT_PULLUP); pinMode(PIN_IRQ_TACTIL, INPUT_PULLUP);
+  pinMode(BOTON_BOOT, INPUT_PULLUP);
   cargaWifi();                                     // WiFi y giro: de mi_wifi.h o los guardados en la placa
-  tft.init(); tft.setRotation(girar ? 3 : 1); tft.setTouch(CAL);
+  tft.init(); tft.setRotation(girar ? 3 : 1);
   colores();
   if (!pDatos) {                                   // sin memoria para la tabla: se dice y se para
     tft.fillScreen(TFT_BLACK); tft.setTextColor(ROJO); tft.setTextDatum(MC_DATUM);
@@ -112,75 +86,46 @@ void setup() {
     tft.setTextColor(NAR_MED); tft.setTextDatum(MC_DATUM);
     tft.drawString(wifiNom, ANCHO / 2, 160, 4);
   }
-  if (conectaWifi()) {
-    configTzTime("CET-1CEST,M3.5.0,M10.5.0/3", "pool.ntp.org", "time.google.com");
-    for (int i = 0; i < 20 && !ahora(); i++) delay(250);
-  }
   actualiza(true);
+  tPase = millis();
+}
+
+void tickBoot(uint32_t m) {                        // distingue 1 pulsacion, 2 seguidas y mantener 2 segundos
+  static bool puls = false, largo = false; static uint32_t tBaja = 0, tSube = 0; static int veces = 0;
+  bool b = digitalRead(BOTON_BOOT) == LOW;
+  if (b) tUltBoot = m;
+  if (b && !puls && m - tSube > 30) { puls = true; largo = false; tBaja = m; }
+  if (b && puls && !largo && m - tBaja > BOOT_LARGO_MS) { largo = true; veces = 0; bootLargo(); }
+  if (!b && puls && m - tBaja > 30) { puls = false; tSube = m; if (!largo) veces++; }
+  if (veces >= 2) { veces = 0; bootDoble(); }
+  else if (veces == 1 && !puls && m - tSube > BOOT_DOBLE_MS) { veces = 0; bootCorto(); }
 }
 
 void loop() {
   uint32_t m = millis();
+  tickBoot(m);
 
-  // boton BOOT: corto = pausa del barrido (en ESTADO, volver al mapa); 2 segundos = ESTADO, aunque no vaya el tactil
-  static bool bootPuls = false, bootLargo = false;
-  static uint32_t tBoot = 0;
-  bool b = digitalRead(BOTON_BOOT) == LOW;
-  if (b && !bootPuls) { bootPuls = true; bootLargo = false; tBoot = m; }
-  if (b && !bootLargo && m - tBoot > BOOT_LARGO_MS) {
-    bootLargo = true; carrusel = false; tUltToque = m;   // como un toque: si no, el salvapantallas quitaria ESTADO
-    if (modo != ESTADO) abreEstado();
-  }
-  if (!b && bootPuls && m - tBoot > 30) {
-    bootPuls = false;
-    if (bootLargo) {}
-    else if (modo == MAPA) { pausa = !pausa; titulo("RADAR CDSN"); }
-    else if (modo == ESTADO) { alertaFija = false; pantallaMapa(); }
-  }
+  if (pasado(tDescarga) > CADA_MS && pasado(tUltBoot) > 3000) actualiza(false);   // cada 10 min
 
-  // tactil: toque corto = accion; largo (1,5 s) en el titulo = ESTADO, en el resto = pantalla en negro
-  static bool tocando = false, largo = false, despierta = false;   // despierta = este toque solo quita el salvapantallas o el negro
-  static uint32_t tToque = 0, tSuelta = 0;
-  static uint16_t ux, uy;                          // ultimo punto tocado
-  uint16_t x, y;
-  bool t = tft.getTouch(&x, &y);
-  if (t && girar) { x = ANCHO - 1 - x; y = ALTO - 1 - y; }   // el tactil se calibro sin girar
-  if (t) { ux = x; uy = y; tSuelta = m; }
-  if (t) tUltToque = m;
-  if (t && !tocando) {
-    tocando = true; tToque = m; largo = false; despierta = modo == APAGADA || carrusel;
-    if (despierta) {
-      if (modo != MAPA) pantallaMapa();
-      titulo("RADAR CDSN", "toca otra vez"); tReloj = m - 28000;   // que se note; a los 2 s vuelve el titulo normal
-    }
-    carrusel = false;
-  }
-  if (t && !largo && m - tToque > LARGO_MS) {
-    largo = true;
-    if (modo == ESTADO) {}                         // ahi se aprieta para probar el tactil
-    else if (uy < TIT_H + 6) abreEstado();         // tambien desde el salvapantallas
-    else if (!despierta) apagar();
-  }
-  if (!t && tocando && m - tSuelta > 80) { tocando = false; if (!largo && !despierta && modo != APAGADA) toque(ux, uy); }
-
-  // descarga cada 10 min
-  if (m - tDescarga > CADA_MS) actualiza(false);
-
-  // v3.1: version nueva en GitHub -> se instala sola (sin alarmas y tras 2 min sin tocar la pantalla; un intento por version)
+  // version nueva en GitHub -> se instala sola (un intento por version; sin una alarma a la vista ni nadie usando BOOT)
   static char autoVer[12] = "";
-  if (hayNueva() && strcmp(autoVer, verGit) && datos.alarmas == 0 && m - tUltToque > 120000 && modo != ESTADO) {
+  if (hayNueva() && strcmp(autoVer, verGit) && !alertaFija && modo != ESTADO && pasado(tUltBoot) > 120000) {
     strncpy(autoVer, verGit, sizeof autoVer - 1); actualizaFirmware();
   }
-  if (modo == ESTADO) tickEstado(m, t);
+  if (modo == ESTADO && pasado(tPagina) > VUELVE_ESTADO_MS) { modo = MAPA; carrusel = true; pasoPase = 0; tPase = millis(); if (hayDatos) pantallaMapa(); }
   if (!hayDatos) return;
 
-  tickCarrusel(m);
+  tickNoche();
+  if (alertaFija && pasado(tAlerta) > ALERTA_FIJA_MS) { alertaFija = false; carrusel = true; tPase = millis(); }
+  if (!carrusel && pasado(tUltBoot) > VUELVE_MS) { carrusel = true; tPase = millis(); pasoPase = 0; if (modo != MAPA && modo != ESTADO && modo != ALERTA) pantallaMapa(); }
+  tickPase();
+  if (!carrusel && pasado(tPagina) > PAGINA_MS && (modo == LISTA || modo == VISITAS || modo == CONFLICTOS || modo == CAMBIOS)) pasaPagina();
+  m = millis();
   if (modo == MAPA) {
     if (m - tPaso >= MS_PASO) { tPaso = m; tickMapa(); }
     if (m - tReloj > 30000) { tReloj = m; titulo("RADAR CDSN"); panelTick(); }
-    tickParpadeo();
+    tickPanel(m); tickParpadeo();
   } else if (modo == ALERTA) tickAlerta(m);
   else if (modo == FICHA) tickParpadeo();
   else if (modo == RESUMEN && m - tReloj > 30000) { tReloj = m; pantallaResumen(false); }   // hora al dia
-  if (!carrusel && !alertaFija && modo != MAPA && modo != APAGADA && millis() - tFicha > (modo == ESTADO ? VUELVE_ESTADO_MS : VUELVE_MS)) pantallaMapa();   // ficha, lista y paginas: vuelven solas al minuto
 }

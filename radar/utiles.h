@@ -1,6 +1,8 @@
 // utiles.h - funciones pequenas de ayuda
 #pragma once
 
+uint32_t pasado(uint32_t t) { return millis() - t; }   // milisegundos desde t
+
 uint16_t mezcla(uint16_t a, uint16_t b, float t) {   // t=0 -> a, t=1 -> b
   uint8_t r1 = (a >> 11) << 3, g1 = ((a >> 5) & 63) << 2, b1 = (a & 31) << 3;
   uint8_t r2 = (b >> 11) << 3, g2 = ((b >> 5) & 63) << 2, b2 = (b & 31) << 3;
@@ -41,6 +43,8 @@ void haceTexto(char *d, size_t n, long t) {                      // "hace 12 min
   char x[16]; duracion(x, sizeof x, a - t); snprintf(d, n, "hace %s", x);
 }
 
+bool datoViejo(const Sis &s) { return ahora() && s.t && ahora() - s.t > VIEJO_S; }
+
 uint16_t colorInf(float inf) { return inf > 50 ? VERDE : inf > 20 ? AMAR : NAR; }
 uint16_t colorNivel(uint8_t nv) { return nv == 2 ? ROJO : AMAR; }
 
@@ -60,6 +64,35 @@ uint16_t colorTono(uint8_t t, bool on = true) {                  // color del bo
 }
 uint16_t textoTono(uint8_t t) { return t == TN_DISPUTA || t == TN_FAVOR ? TFT_BLACK : BLANCO; }   // texto sobre la banda (negro en amarillo y verde)
 uint16_t colorSis(const Sis &s) { return s.nivel ? colorTono(s.tono) : BLANCO; }
+
+// Texto en varias lineas sin partir palabras; devuelve cuantas ha usado. Lo que no cabe acaba en "..."
+int parrafo(const char *t, int x, int y, int ancho, int fuente, int lineas, int paso) {
+  char u[96]; int k = 0;
+  while (*t && k < lineas) {
+    while (*t == ' ') t++;
+    int n = 0, corte = 0;                          // n letras caben; corte = ultimo espacio
+    while (t[n] && n < 95) {
+      memcpy(u, t, n + 1); u[n + 1] = 0;
+      if (tft.textWidth(u, fuente) > ancho) break;
+      n++; if (t[n] == ' ' || !t[n]) corte = n;
+    }
+    if (!corte) corte = n;
+    memcpy(u, t, corte); u[corte] = 0; t += corte;
+    if (k == lineas - 1 && *t && corte > 3) strcpy(u + max(0, corte - 3), "...");
+    if (*u) tft.drawString(u, x, y + k * paso, fuente);
+    k++;
+  }
+  return k;
+}
+
+// Nombre de sistema que no cabe: se acorta la primera palabra y el final queda entero ("Synue. UL-C c29-17")
+void cortaNombre(char *d, const char *o, int ancho, int fuente) {   // d de 64
+  copia(d, o, 64);
+  const char *r = strchr(o, ' ');
+  if (!r) { corta(d, o, ancho, fuente); return; }
+  for (int n = r - o - 1; n > 2 && tft.textWidth(d, fuente) > ancho; n--) snprintf(d, 64, "%.*s.%s", n, o, r);
+  if (tft.textWidth(d, fuente) > ancho) corta(d, o, ancho, fuente);
+}
 
 // Icono de dos espadas cruzadas (14 x 14) en x,y (esquina de arriba a la izquierda)
 void espadas(int x, int y, uint16_t c) {

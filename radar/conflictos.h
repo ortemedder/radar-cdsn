@@ -1,7 +1,7 @@
 // conflictos.h - (v3.4) pagina CONFLICTOS: guerras y elecciones en marcha y pendientes, de mas a menos urgente
 #pragma once
 
-const int CF_Y = 56, CF_PASO = 38, CF_FILAS = 6;  // filas de dos lineas
+const int CF_Y = 56, CF_PASO = 37, CF_FILAS = 7;  // filas de dos lineas
 
 static int urgencia(const Sis &s) {               // mas alto = mas arriba
   if (s.alarma) return 5;                          // dia decisivo / sistema en derrota
@@ -24,15 +24,16 @@ void buscaConflictos() {
 }
 
 void pantallaConflictos() {
-  modo = CONFLICTOS; tFicha = millis();
+  modo = CONFLICTOS; tPagina = millis();
   buscaConflictos();
   int pags = max(1, (nConf + CF_FILAS - 1) / CF_FILAS);
   if (pagConf >= pags) pagConf = 0;
   tft.fillScreen(TFT_BLACK);
-  char t[80], u[64];
+  char t[180], u[64];
   int act = 0, pend = 0, mal = 0;
   for (int k = 0; k < nConf; k++) { const Sis &s = datos.s[ordenConf[k]]; act += s.confActivo; pend += s.confPend; mal += s.alarma; }
   snprintf(t, sizeof t, "%d en marcha, %d pendientes", act, pend);
+  if (pags > 1) snprintf(t + strlen(t), sizeof t - strlen(t), "   %d/%d", pagConf + 1, pags);
   titulo("CONFLICTOS", t);
   tft.setTextDatum(TL_DATUM);
   if (!nConf) { tft.setTextDatum(MC_DATUM); tft.setTextColor(VERDE); tft.drawString("Sin guerras ni elecciones", ANCHO / 2, 150, 4); }
@@ -47,24 +48,10 @@ void pantallaConflictos() {
     tft.setTextColor(c); corta(u, s.nom, 220, 2); tft.drawString(u, 26, y, 2);
     bandaAviso(256, y, 220, 17, s, 2);
     // linea 2: marcador, dia, contra quien (aviso) y que hay en juego
-    if (s.enJuego[0]) snprintf(t, sizeof t, "%s  |  en juego: %s", s.aviso, s.enJuego);
-    else snprintf(t, sizeof t, "%s", s.aviso);
-    tft.setTextColor(NAR_MED); corta(u, t, 466, 1); tft.drawString(u, 26, y + 21, 1);
+    leeDetalle(s, det);
+    if (det.enJuego[0]) snprintf(t, sizeof t, "en juego: %s  |  %s", det.enJuego, det.aviso);
+    else snprintf(t, sizeof t, "%s", det.aviso);
+    tft.setTextColor(NAR_MED); parrafo(t, 26, y + 21, 450, 1, 1, 0);
     tft.drawFastHLine(4, y + CF_PASO - 4, 472, LINEA);
   }
-  if (pags > 1) {
-    snprintf(t, sizeof t, "%d/%d  siguientes >", pagConf + 1, pags);
-    boton(LSIG_X, VOLVER_Y, LSIG_W, VOLVER_H, "", NAR);
-    tft.setTextColor(NAR); tft.setTextDatum(MC_DATUM); tft.drawString(t, LSIG_X + LSIG_W / 2, VOLVER_Y + VOLVER_H / 2, 2);
-  }
-  tft.setTextColor(NAR_OSC); tft.setTextDatum(TL_DATUM);
-  tft.drawString("toca uno: ficha", LSIG_X + LSIG_W + 8, VOLVER_Y + 4, 1);
-  tft.drawString("titulo: RESUMEN", LSIG_X + LSIG_W + 8, VOLVER_Y + 18, 1);
-  dibujaBotones(CONFLICTOS);
-}
-
-bool tocaConflictos(int x, int y) {                // toque en una fila: abre su ficha
-  int k = (y - CF_Y) / CF_PASO, j = pagConf * CF_FILAS + k;
-  if (y < CF_Y || k >= CF_FILAS || j >= nConf) return false;
-  fichaVuelve = CONFLICTOS; pantallaFicha(ordenConf[j]); return true;
 }
