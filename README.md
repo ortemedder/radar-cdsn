@@ -3,7 +3,16 @@
 > **IMPORTANTE:** paquete de placas **esp32 2.0.17** (NO la 3.x: con la 3.x la pantalla se cuelga y el radar se reinicia). Si el IDE ofrece actualizar el paquete esp32, decir que no.
 
 Radar de la facción Caballeros de Sion en una pantalla propia, sin la Raspberry.
-Lee `faccion.json` (el que sube el escucha del pueblo a GitHub `ortemedder/cdsn-datos`) por WiFi cada 10 min.
+Lee `radar.txt` (lo prepara `tools/radar.py` en `ortemedder/cdsn-datos`, con las mismas alertas que la web) por WiFi cada 10 min.
+Si ese archivo no existe, lee `faccion.json` y calcula las alertas él mismo (reserva).
+
+**Sin táctil desde la v3.9** (el panel está averiado): se maneja con el botón **BOOT**.
+- 1 pulsación: página siguiente (mapa, cambios, visitas, conflictos, resumen, controlados), o quitar una alarma.
+- 2 seguidas: zoom en el mapa; en una lista, página siguiente.
+- Mantener 2 segundos: ESTADO. Otros 2 segundos ahí: instalar la versión nueva, si la hay.
+- Sin tocar nada 1 minuto, vuelve el pase automático de pantallas.
+
+**De noche** (00:30 a 08:30) la pantalla queda en negro. Las horas se cambian en `radar_config.json` de `cdsn-datos`, sin instalar nada.
 
 ## Hardware
 - ESP32 DevKit 38 pines con **ESP32-WROOM-32U** (¡conectar la antena externa al u.FL!).
@@ -36,18 +45,12 @@ Señales a 3,3 V: compatibles directamente. Nunca 5 V a un pin de datos.
 - **Calibración táctil: `uint16_t cal[5] = {374, 3413, 468, 3160, 3};`** (11/11/2026)
 - `radar/`: EL RADAR. Necesita además la librería **ArduinoJson** (de Benoit Blanchon, versión 7).
   Poner el nombre y la clave del WiFi (2,4 GHz) al principio de `radar.ino`.
-  Lee faccion.json con filtro (solo lo que se pinta, ~50 KB de RAM).
-- Alertas: guerra/elecciones activas o pendientes, retirada, ventaja < 5 puntos en un controlado, POSIBLE ATAQUE (graves, aro ROJO que late);
-  bajada ≥ 3 puntos desde ayer y ACTIVIDAD INUSUAL (avisos leves, aro fino; nombre con zoom). La expansión pendiente (de toda la facción) sale en la franja EXPANSION PEND. de la esquina del mapa: al tocarla se ven u ocultan sus aros (v2.7).
-- Manejo: tocar sistema o caja de alerta = ficha; tocar vacío = centrar ahí; + / − zoom; C = vista inicial;
-  BOOT = pausa del barrido; pulsación larga (1,5 s) en el título = ESTADO, en el resto = pantalla en negro (otro toque la enciende); la ficha vuelve sola al minuto.
+- `radar/reserva.h`: lectura de `faccion.json` y reglas de alerta antiguas (solo si falta `radar.txt`).
 
 ## Diseño acordado
 - Mapa con tus sistemas (cuadrado = controlado; verde >50 %, amarillo >20 %, naranja menos), aro que parpadea en los que tienen alerta.
 - Barra de radar girando (una vuelta cada 4 s, sentido horario, estela que se apaga); el sistema se ilumina al pasar.
-- Derecha: controlados, alertas, tráfico de hoy. Botones + y − de zoom.
-- Tocar un sistema: ficha (influencia, cambio desde ayer, aviso, reparto de facciones, estados, tráfico) y VOLVER.
-- Botón BOOT: pausa / apagar pantalla. Pulsación larga en la pantalla: apagarla. Opcional: apagado nocturno salvo alertas graves.
+- Derecha: controlados, tráfico, cuenta atrás del tick, alertas y por visitar. Abajo, el titular del SITREP.
 - Sin actividad EDDN en directo (demasiado para un ESP32).
 
 Imágenes de prueba en `imagenes/`.
@@ -105,3 +108,9 @@ Imágenes de prueba en `imagenes/`.
 - v3.8: **ESTADO sin táctil**: mantener BOOT 2 segundos la abre (BOOT corto vuelve al mapa) y dura 3 minutos. Línea **Tactil** en vivo: si el chip contesta, la presión y si el pin 11 (IRQ, GPIO 4) nota el dedo, para saber si falla un cable o el táctil. Con el salvapantallas, mantener el dedo en el título abre ESTADO, y el primer toque pone «toca otra vez» en el título.
 - v3.5: conflictos **terminados** (el juego los manda con estado vacío y el marcador final): VICTORIA (verde), DERROTA (rojo) o EMPATE con el marcador, igual que la web v2.11.
 - v3.4: página **CONFLICTOS**: todas las guerras y elecciones (en marcha y pendientes) con aviso, marcador, día, contra quién y qué hay en juego, de más a menos urgente; tocar una abre su ficha. Se llega tocando el título en VISITAS (mapa → visitas → conflictos → resumen) y entra en el carrusel (45 s) solo si hay alguna.
+- v3.9: **sin táctil, todo con el botón BOOT**, y pase automático de pantallas. Lee `radar.txt` de `cdsn-datos` (unos 70 KB) en vez de `faccion.json` (1,7 MB): **caben 300 sistemas** (antes 140) y las alertas son **las mismas que las de la web**.
+  En la memoria rápida quedan unos 150 bytes por sistema (antes 716); las facciones, la gráfica y los textos se leen de `radar.txt`, guardado en la placa.
+  Panel nuevo sin botones: lo más grave primero, **POR VISITAR** con los días sin datos, y cuenta atrás del tick (roja en la última hora). Los sistemas con más de 3 días y medio sin datos salen apagados en el mapa.
+  **Fichas automáticas** de los sistemas en alerta (facciones y gráfica), página **CAMBIOS** (lo que sube, lo que baja y los conflictos nuevos desde el último tick), **titular del SITREP** abajo y símbolo de **RAXXLA** parpadeando las 48 h siguientes a cada transmisión de la sonda.
+  **Modo noche**: solo la encienden BOOT (5 min) o una alarma grave nueva (10 min): posible ataque, sistema en derrota o retirada inminente. Un DÍA DECISIVO espera a la mañana.
+  Una alarma ya no impide que se instale sola la versión nueva; solo espera mientras esté a la vista la pantalla de una alarma recién llegada.

@@ -40,7 +40,6 @@ void calculaPantalla() {
   }
   eligeEtiquetas();
   nExp = 0; for (int i = 0; i < datos.n; i++) if (datos.s[i].exp) nExp++;
-  if (!nExp) verExp = false;
 }
 
 float mediana(float *v, int n) {
@@ -64,10 +63,10 @@ void vistaPorDefecto() {             // centro = mediana de los controlados; zoo
 }
 
 // ---------- el mapa se dibuja en memoria y se manda a la pantalla ----------
-// Cuatro sprites de 4 bits (16 colores) de un cuarto de altura: 4 x 10,8 KB caben aunque la RAM quede troceada tras el WiFi
+// Cuatro sprites de 4 bits (16 colores) de un cuarto de altura: 4 x 10,2 KB caben aunque la RAM quede troceada tras el WiFi
 enum : uint8_t { I_FONDO, I_REJ, I_E0, I_E1, I_E2, I_E3, I_E4, I_E5, I_MOR, I_VERDE, I_AMAR, I_NAR, I_ROJO, I_BLANCO, I_NMED, I_ILUM };
 const int N_TONOS_ESTELA = 6;                      // tonos de la estela en la paleta (el 7.o hueco es el morado)
-const int N_PARTES = 4, MITAD = MH / N_PARTES;    // MITAD = alto de cada trozo (72 px)
+const int N_PARTES = 4, MITAD = MH / N_PARTES;    // MITAD = alto de cada trozo (68 px)
 TFT_eSprite spr[N_PARTES] = {TFT_eSprite(&tft), TFT_eSprite(&tft), TFT_eSprite(&tft), TFT_eSprite(&tft)};   // de arriba a abajo
 bool sprOk = false;
 uint16_t paleta[16];
@@ -113,12 +112,12 @@ void cuna(TFT_eSprite &g, int oy, int a1, int a2, uint8_t c) {
 void pintaSistema(TFT_eSprite &g, int oy, const Sis &s, bool iluminado) {
   int x = s.sx - MX, y = s.sy - MY - oy;
   if (!dentro(x, y, -20, -20, MW + 40, MITAD + 40)) return;
-  uint8_t c = iluminado ? I_ILUM : iColorInf(s.inf);
+  uint8_t c = iluminado ? I_ILUM : datoViejo(s) ? I_E3 : iColorInf(s.inf);   // dato viejo: apagado
   if (s.ctrl) g.fillRect(x - 3, y - 3, 7, 7, c);
   else g.fillCircle(x, y, 2, c);
   uint8_t ct = iTono(s.tono);
   bool fuerte = !s.parpadea || parpOn();          // conflicto en marcha: el aro parpadea (se atenua: queda fino, no se apaga)
-  if (s.nivel == 1 || (s.exp && verExp)) g.drawCircle(x, y, 8, ct);   // aviso leve: aro fino
+  if (s.nivel == 1) g.drawCircle(x, y, 8, ct);   // aviso leve: aro fino
   if (s.nivel == 2) { g.drawCircle(x, y, radioAro, ct); if (fuerte) g.drawCircle(x, y, radioAro + 1, ct); }
   if (s.lab) {
     g.setTextColor(s.nivel ? ct : s.ctrl ? I_BLANCO : I_NMED);
@@ -140,11 +139,11 @@ void pintaMitad(TFT_eSprite &g, int oy) {
     pintaSistema(g, oy, s, d < 2 * PASO && s.dist <= R);
   }
   char t[24];
-  if (nExp) {                                      // franja EXPANSION PEND. (se toca para ver u ocultar sus aros)
+  if (nExp) {                                      // franja EXPANSION PEND.
     int y = EXP_Y - oy;
-    if (verExp) g.fillRect(EXP_X, y, EXP_W, EXP_H, I_NAR); else { g.fillRect(EXP_X, y, EXP_W, EXP_H, I_FONDO); g.drawRect(EXP_X, y, EXP_W, EXP_H, I_NAR); }
+    g.fillRect(EXP_X, y, EXP_W, EXP_H, I_FONDO); g.drawRect(EXP_X, y, EXP_W, EXP_H, I_NAR);
     snprintf(t, sizeof t, "EXPANSION PEND. %d", nExp);
-    g.setTextColor(verExp ? I_FONDO : I_NAR); g.setTextDatum(MC_DATUM); g.drawString(t, EXP_X + EXP_W / 2, y + EXP_H / 2 + 1, 1);
+    g.setTextColor(I_NAR); g.setTextDatum(MC_DATUM); g.drawString(t, EXP_X + EXP_W / 2, y + EXP_H / 2 + 1, 1);
   }
   g.setTextColor(I_REJ);
   g.setTextDatum(BL_DATUM); g.drawString(VERSION, 3, MH - 2 - oy, 1);
@@ -184,7 +183,7 @@ void tickMapa() {
   static uint8_t medio = 0;
   if (++medio % 2 == 0) { fasePulso = (fasePulso + 1) % 10; radioAro = 8 + (fasePulso < 5 ? fasePulso : 10 - fasePulso); }
   int antes = angulo;
-  if (!pausa) angulo = grado(angulo + PASO);
+  angulo = grado(angulo + PASO);
   pintaMapa();
   if (angulo != antes) {                           // zona del barrido: de la cola borrada a la punta
     int x0 = SCX, y0 = SCY, x1 = SCX, y1 = SCY;
@@ -200,20 +199,8 @@ void tickMapa() {
   }
 }
 
-int sistemaEn(int x, int y) {
-  // 1) los que tienen aro tienen prioridad y se pueden tocar en todo el aro
-  int mejor = -1, dmin = TOQUE_ARO * TOQUE_ARO;
-  for (int i = 0; i < datos.n; i++) {
-    if (!datos.s[i].nivel) continue;
-    int dx = datos.s[i].sx - x, dy = datos.s[i].sy - y, d = dx * dx + dy * dy;
-    if (d < dmin || (d == dmin && datos.s[i].nivel == 2)) { dmin = d; mejor = i; }
-  }
-  if (mejor >= 0) return mejor;
-  // 2) el resto
-  dmin = TOQUE_SIS * TOQUE_SIS;
-  for (int i = 0; i < datos.n; i++) {
-    int dx = datos.s[i].sx - x, dy = datos.s[i].sy - y, d = dx * dx + dy * dy;
-    if (d < dmin) { dmin = d; mejor = i; }
-  }
-  return mejor;
+// BOOT dos veces en el mapa: mas cerca, y tras NIVELES_ZOOM pasos, otra vez el normal
+void cambiaZoom() {
+  zoom = zoom + 1 >= NZ || zoom + 1 >= zoomDef + NIVELES_ZOOM ? zoomDef : zoom + 1;
+  pantallaMapa();
 }
