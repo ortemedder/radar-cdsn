@@ -89,7 +89,7 @@ void setup() {
   if (pDatos && !pDatos->s) { delete pDatos; pDatos = nullptr; }
   if (pDatos) Serial.printf("Tabla para %d sistemas (%u bytes), RAM libre %u (bloque mayor %u)\n", pDatos->cap,
                             (unsigned)(pDatos->cap * sizeof(Sis)), ESP.getFreeHeap(), ESP.getMaxAllocHeap());
-  pinMode(BOTON_BOOT, INPUT_PULLUP);
+  pinMode(BOTON_BOOT, INPUT_PULLUP); pinMode(PIN_IRQ_TACTIL, INPUT_PULLUP);
   cargaWifi();                                     // WiFi y giro: de mi_wifi.h o los guardados en la placa
   tft.init(); tft.setRotation(girar ? 3 : 1); tft.setTouch(CAL);
   colores();
@@ -122,14 +122,24 @@ void setup() {
 void loop() {
   uint32_t m = millis();
 
-  // boton BOOT: pausa del barrido
-  static int bootAntes = HIGH;
-  int b = digitalRead(BOTON_BOOT);
-  if (b == LOW && bootAntes == HIGH && modo == MAPA) { pausa = !pausa; titulo("RADAR CDSN"); delay(30); }
-  bootAntes = b;
+  // boton BOOT: corto = pausa del barrido (en ESTADO, volver al mapa); 2 segundos = ESTADO, aunque no vaya el tactil
+  static bool bootPuls = false, bootLargo = false;
+  static uint32_t tBoot = 0;
+  bool b = digitalRead(BOTON_BOOT) == LOW;
+  if (b && !bootPuls) { bootPuls = true; bootLargo = false; tBoot = m; }
+  if (b && !bootLargo && m - tBoot > BOOT_LARGO_MS) {
+    bootLargo = true; carrusel = false; tUltToque = m;   // como un toque: si no, el salvapantallas quitaria ESTADO
+    if (modo != ESTADO) abreEstado();
+  }
+  if (!b && bootPuls && m - tBoot > 30) {
+    bootPuls = false;
+    if (bootLargo) {}
+    else if (modo == MAPA) { pausa = !pausa; titulo("RADAR CDSN"); }
+    else if (modo == ESTADO) { alertaFija = false; pantallaMapa(); }
+  }
 
-  // tactil: toque corto = accion, largo (1,5 s) = pantalla en negro
-  static bool tocando = false, largo = false;
+  // tactil: toque corto = accion; largo (1,5 s) en el titulo = ESTADO, en el resto = pantalla en negro
+  static bool tocando = false, largo = false, despierta = false;   // despierta = este toque solo quita el salvapantallas o el negro
   static uint32_t tToque = 0, tSuelta = 0;
   static uint16_t ux, uy;                          // ultimo punto tocado
   uint16_t x, y;
@@ -137,12 +147,21 @@ void loop() {
   if (t && girar) { x = ANCHO - 1 - x; y = ALTO - 1 - y; }   // el tactil se calibro sin girar
   if (t) { ux = x; uy = y; tSuelta = m; }
   if (t) tUltToque = m;
-  if (t && !tocando) { tocando = true; tToque = m; largo = false;
-    if (modo == APAGADA) { largo = true; pantallaMapa(); }
-    else if (carrusel) { largo = true; if (modo != MAPA) pantallaMapa(); }   // el toque solo quita el salvapantallas
-    carrusel = false; }
-  if (t && tocando && !largo && m - tToque > 1500) { largo = true; if (uy < TIT_H + 6 && modo != ESTADO) pantallaEstado(); else apagar(); }   // largo en el titulo = ESTADO; en el resto = negro
-  if (!t && tocando && m - tSuelta > 80) { tocando = false; if (!largo && modo != APAGADA) toque(ux, uy); }
+  if (t && !tocando) {
+    tocando = true; tToque = m; largo = false; despierta = modo == APAGADA || carrusel;
+    if (despierta) {
+      if (modo != MAPA) pantallaMapa();
+      titulo("RADAR CDSN", "toca otra vez"); tReloj = m - 28000;   // que se note; a los 2 s vuelve el titulo normal
+    }
+    carrusel = false;
+  }
+  if (t && !largo && m - tToque > LARGO_MS) {
+    largo = true;
+    if (modo == ESTADO) {}                         // ahi se aprieta para probar el tactil
+    else if (uy < TIT_H + 6) abreEstado();         // tambien desde el salvapantallas
+    else if (!despierta) apagar();
+  }
+  if (!t && tocando && m - tSuelta > 80) { tocando = false; if (!largo && !despierta && modo != APAGADA) toque(ux, uy); }
 
   // descarga cada 10 min
   if (m - tDescarga > CADA_MS) actualiza(false);
@@ -152,6 +171,7 @@ void loop() {
   if (hayNueva() && strcmp(autoVer, verGit) && datos.alarmas == 0 && m - tUltToque > 120000 && modo != ESTADO) {
     strncpy(autoVer, verGit, sizeof autoVer - 1); actualizaFirmware();
   }
+  if (modo == ESTADO) tickEstado(m, t);
   if (!hayDatos) return;
 
   tickCarrusel(m);
@@ -162,5 +182,5 @@ void loop() {
   } else if (modo == ALERTA) tickAlerta(m);
   else if (modo == FICHA) tickParpadeo();
   else if (modo == RESUMEN && m - tReloj > 30000) { tReloj = m; pantallaResumen(false); }   // hora al dia
-  if (!carrusel && !alertaFija && modo != MAPA && modo != APAGADA && millis() - tFicha > 60000) pantallaMapa();   // ficha, lista y paginas: vuelven solas al minuto
+  if (!carrusel && !alertaFija && modo != MAPA && modo != APAGADA && millis() - tFicha > (modo == ESTADO ? VUELVE_ESTADO_MS : VUELVE_MS)) pantallaMapa();   // ficha, lista y paginas: vuelven solas al minuto
 }

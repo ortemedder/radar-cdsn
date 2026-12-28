@@ -9,7 +9,7 @@
 #include <HTTPUpdate.h>
 #include "datos.h"
 
-#define VERSION "v3.7"      // subir el numero en cada cambio
+#define VERSION "v3.8"      // subir el numero en cada cambio
 #if CONFIG_IDF_TARGET_ESP32S3
 #error "Este radar es para el ESP32 normal: Herramientas -> Placa -> ESP32 Dev Module"
 #endif
@@ -24,6 +24,9 @@ const uint32_t CADA_MS = 10UL * 60 * 1000;         // descarga cada 10 min (WiFi
 const uint32_t REINTENTO_MS = 60UL * 1000;         // si falla, reintenta al minuto
 uint16_t CAL[5] = {374, 3413, 468, 3160, 3};       // calibracion del tactil
 const int BOTON_BOOT = 0;
+const int PIN_IRQ_TACTIL = 4;                      // aviso del tactil (pin 11 de la pantalla): solo para el diagnostico de ESTADO
+const uint32_t LARGO_MS = 1500, BOOT_LARGO_MS = 2000;   // pulsacion larga: dedo / boton BOOT
+const uint32_t VUELVE_MS = 60000, VUELVE_ESTADO_MS = 180000;   // sin tocar, ficha y paginas vuelven al mapa (ESTADO: 3 min)
 
 // ---------- pantalla ----------
 const int ANCHO = 480, ALTO = 320;
@@ -114,5 +117,5 @@ const int EXP_X = 4, EXP_Y = 4, EXP_W = 126, EXP_H = 14;   // franja EXPANSION P
 void pantallaMapa(); void pantallaFicha(int i); void pantallaLista(); void panel();
 void pantallaVisitas(); void pantallaResumen(bool mover); void pantallaAlerta(); void pantallaConflictos();
 void titulo(const char *izq, const char *extra = nullptr);
-void ordenaAlertas(); void iconoWifi(int e); void revisaAtaques(); void pantallaEstado(); bool hayNueva(); void miraVersion(); void guardaCache(); bool escuchaParado();
+void ordenaAlertas(); void iconoWifi(int e); void revisaAtaques(); void pantallaEstado(); void abreEstado(); bool hayNueva(); void miraVersion(); void guardaCache(); bool escuchaParado();
 bool parpOn(); void bandaFicha(const Sis &s, bool on);
